@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/kuroha-sources",
+    "crates/kuroha-sources-cli",
+]
+exclude = ["_reference_repos"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"

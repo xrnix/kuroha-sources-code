@@ -1,0 +1,8 @@
+target/
+_reference_repos/
+**/*.pem
+**/*.key
+catalog/*.secret.json
+catalog/repo.key.json
+**/__pycache__/
+*.pyc

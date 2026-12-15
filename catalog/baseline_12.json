@@ -1,0 +1,105 @@
+[
+  {
+    "id": "mangadex_en",
+    "name": "MangaDex (EN)",
+    "lang": "en",
+    "base_url": "https://mangadex.org",
+    "engine": "manga_dex_api"
+  },
+  {
+    "id": "guya",
+    "name": "Guya.moe",
+    "lang": "en",
+    "base_url": "https://guya.cubari.moe",
+    "engine": "guya"
+  },
+  {
+    "id": "danke",
+    "name": "Danke fürs Lesen",
+    "lang": "en",
+    "base_url": "https://danke.moe",
+    "engine": "guya"
+  },
+  {
+    "id": "hachirumi",
+    "name": "Hachirumi",
+    "lang": "en",
+    "base_url": "https://hachirumi.com",
+    "engine": "guya"
+  },
+  {
+    "id": "mangabats",
+    "name": "MangaBat",
+    "lang": "en",
+    "base_url": "https://www.mangabats.com",
+    "engine": "manga_box"
+  },
+  {
+    "id": "mangakakalot",
+    "name": "Mangakakalot",
+    "lang": "en",
+    "base_url": "https://www.mangakakalot.gg",
+    "engine": "manga_box"
+  },
+  {
+    "id": "nelomanga",
+    "name": "NeloManga",
+    "lang": "en",
+    "base_url": "https://nelomanga.com",
+    "engine": "manga_box"
+  },
+  {
+    "id": "xoxocomics",
+    "name": "XoxoComics",
+    "lang": "en",
+    "base_url": "https://xoxocomic.com",
+    "engine": "wp_comics"
+  },
+  {
+    "id": "readcomicsonline",
+    "name": "ReadComicsOnline",
+    "lang": "en",
+    "base_url": "https://readcomicsonline.ru",
+    "engine": "mmrcms"
+  },
+  {
+    "id": "loner_tl",
+    "name": "Loner TL",
+    "lang": "en",
+    "base_url": "https://loner-tl.blogspot.com",
+    "engine": "zeist_manga"
+  },
+  {
+    "id": "mangadex_tier2_json",
+    "name": "MangaDex (Tier 2 Declarative JSON)",
+    "lang": "en",
+    "base_url": "https://mangadex.org",
+    "headers": {
+      "User-Agent": "kuroha-sources/0.1"
+    },
+    "declarative": {
+      "mode": "json",
+      "popular_url": "https://api.mangadex.org/manga?limit=10&order[followedCount]=desc&contentRating[]=safe",
+      "search_url": "https://api.mangadex.org/manga?limit=10&title={query}&contentRating[]=safe",
+      "json_list_path": "/data",
+      "json_id_field": "id",
+      "json_title_field": "/attributes/title/en,/attributes/title/ko-ro,/attributes/title/ja-ro,/attributes/title/ja",
+      "json_url_template": "https://mangadex.org/title/{id}",
+      "chapters_url_template": "https://api.mangadex.org/manga/{id}/feed?limit=20&translatedLanguage[]=en&order[chapter]=desc",
+      "json_chapters_path": "/data",
+      "json_chapter_id_field": "id",
+      "json_chapter_name_field": "/attributes/chapter",
+      "json_chapter_url_template": "https://mangadex.org/chapter/{id}",
+      "pages_url_template": "https://api.mangadex.org/at-home/server/{id}",
+      "json_pages_path": "/chapter/data",
+      "json_page_url_template": "https://uploads.mangadex.org/data/{page_url}"
+    }
+  },
+  {
+    "id": "guya_tier3_qjs",
+    "name": "Guya (Tier 3 QuickJS)",
+    "lang": "en",
+    "base_url": "https://guya.cubari.moe",
+    "script": "function popular(page){ var raw = __http_get('https://guya.cubari.moe/api/get_all_series/', 'https://guya.cubari.moe'); var data = JSON.parse(raw); var out = []; for (var k in data) { var s = data[k]; out.push({ id: s.slug, title: k, url: 'https://guya.cubari.moe/read/manga/' + s.slug + '/', genres: [] }); if (out.length >= 10) break; } return out; } function search(arg){ return popular(arg.page); } function details(url){ var slug = url.replace(/\\/$/, '').split('/').pop(); return { id: slug, title: slug, url: url, genres: [] }; } function chapters(url){ var slug = url.replace(/\\/$/, '').split('/').pop(); var raw = __http_get('https://guya.cubari.moe/api/series/' + slug + '/', url); var data = JSON.parse(raw); var out = []; for (var ch in data.chapters) { out.push({ id: ch, name: 'Chapter ' + ch, url: 'https://guya.cubari.moe/api/series/' + slug + '/#' + ch }); } return out; } function pages(url){ var parts = url.split('#'); var api = parts[0]; var ch = parts[1]; var slug = api.replace(/\\/$/, '').split('/').pop(); var raw = __http_get(api, 'https://guya.cubari.moe'); var data = JSON.parse(raw); var c = data.chapters[ch]; var grp = Object.keys(c.groups)[0]; var arr = c.groups[grp]; return arr.map(function(f, i){ return { index: i, image_url: 'https://guya.cubari.moe/media/manga/' + slug + '/chapters/' + c.folder + '/' + grp + '/' + f, referer: 'https://guya.cubari.moe', headers: {} }; }); }"
+  }
+]
