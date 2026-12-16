@@ -300,7 +300,13 @@ pub async fn popular(
         }
     }
     if items.is_empty() {
-        if page > 1 && fetched_ok {
+        if page > 1
+            && (fetched_ok
+                || matches!(
+                    first_err,
+                    Some(SourceError::HttpStatus { status: 404 | 410, .. })
+                ))
+        {
             return Ok(Vec::new());
         }
         if let Some(e) = first_err {
@@ -579,6 +585,8 @@ pub async fn chapters(
                                 name,
                                 url: ch_url,
                                 date_upload,
+                                scanlator: None,
+                                branch: None,
                             });
                         }
                         if !api_out.is_empty() {
@@ -628,6 +636,8 @@ pub async fn chapters(
             name,
             url: ch_url,
             date_upload: None,
+            scanlator: None,
+            branch: None,
         });
     }
     // MangaReader-style pages repeat each chapter link (latest + full list).
@@ -642,6 +652,8 @@ pub async fn chapters(
                 name,
                 url: ch_url,
                 date_upload: None,
+                scanlator: None,
+                branch: None,
             });
         }
     }
@@ -652,6 +664,8 @@ pub async fn chapters(
             url: url.to_string(),
             number: Some(1.0),
             date_upload: None,
+            scanlator: None,
+            branch: None,
         });
     }
     if out.is_empty() {

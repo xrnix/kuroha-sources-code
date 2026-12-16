@@ -251,9 +251,12 @@ pub async fn search(
     http: &HttpClient,
     cfg: &SourceConfig,
     query: &str,
-    _page: u32,
+    page: u32,
     _filters: &crate::model::SearchFilters,
 ) -> Result<Vec<Manga>> {
+    if page > 1 {
+        return Ok(vec![]);
+    }
     let l = lang_name(&cfg.lang);
     let url = format!("{API}/title_list/all_v3?type=serializing&lang={l}&clang={l}");
     let body = fetch_proto(http, &url, cfg).await?;
@@ -291,13 +294,28 @@ pub async fn search(
 }
 
 fn title_id_from_url(url: &str) -> Option<String> {
-    let path = url::Url::parse(url).ok()?;
-    let segs: Vec<_> = path.path_segments()?.collect();
-    match segs.as_slice() {
-        ["titles", id, ..] => Some((*id).to_string()),
-        ["viewer", id, ..] => Some((*id).to_string()),
-        _ => segs.last().map(|s| s.to_string()),
+    let trimmed = url.trim();
+    if !trimmed.is_empty() && trimmed.chars().all(|c| c.is_ascii_digit()) {
+        return Some(trimmed.to_string());
     }
+    if let Ok(path) = url::Url::parse(trimmed) {
+        if let Some(segs) = path.path_segments() {
+            let segs: Vec<_> = segs.filter(|s| !s.is_empty()).collect();
+            if let Some(id) = match segs.as_slice() {
+                ["titles", id, ..] | ["viewer", id, ..] => Some((*id).to_string()),
+                _ => segs.last().map(|s| (*s).to_string()),
+            } {
+                if !id.is_empty() && id.chars().all(|c| c.is_ascii_digit()) {
+                    return Some(id);
+                }
+            }
+        }
+    }
+    let tail = trimmed.trim_end_matches('/').rsplit('/').next()?.trim();
+    if !tail.is_empty() && tail.chars().all(|c| c.is_ascii_digit()) {
+        return Some(tail.to_string());
+    }
+    None
 }
 
 pub async fn details(http: &HttpClient, cfg: &SourceConfig, url: &str) -> Result<Manga> {
@@ -361,14 +379,18 @@ pub async fn chapters(http: &HttpClient, cfg: &SourceConfig, url: &str) -> Resul
         return Err(SourceError::ParseMismatch("MangaPlus title detail missing".into()));
     };
     let base = cfg.base_url.trim_end_matches('/');
-    let mut out = Vec::new();
+    let mut seen_ids = std::collections::HashSet::new();
+    let mut keyed: Vec<(u64, Chapter)> = Vec::new();
     for group in all(view, 28) {
         let V::Bytes(group) = group else { continue };
         for list_field in [2u32, 4] {
             for ch in all(group, list_field) {
                 let V::Bytes(ch) = ch else { continue };
                 let Some(ch_id) = varint(ch, 2) else { continue };
-                if bytes(ch, 4).is_none() {
+                if ch_id == 0 || !seen_ids.insert(ch_id) {
+                    continue;
+                }
+                if bytes(ch, 4).is_none() && bytes(ch, 5).is_none() {
                     continue; // expired
                 }
                 let name = string(ch, 3).unwrap_or_else(|| ch_id.to_string());
@@ -383,17 +405,23 @@ pub async fn chapters(http: &HttpClient, cfg: &SourceConfig, url: &str) -> Resul
                     .next()
                     .and_then(|s| s.trim().parse::<f32>().ok());
                 let date = varint(ch, 6).map(|ts| ts as i64 * 1000).unwrap_or(0);
-                out.push(Chapter {
-                    id: ch_id.to_string(),
-                    name: full,
-                    url: format!("{base}/viewer/{ch_id}"),
-                    number,
-                    date_upload: Some(date.to_string()),
-                });
+                keyed.push((
+                    ch_id,
+                    Chapter {
+                        id: ch_id.to_string(),
+                        name: full,
+                        url: format!("{base}/viewer/{ch_id}"),
+                        number,
+                        date_upload: Some(date.to_string()),
+                        scanlator: None,
+                        branch: None,
+                    },
+                ));
             }
         }
     }
-    out.reverse();
+    keyed.sort_by(|a, b| b.0.cmp(&a.0));
+    let out: Vec<Chapter> = keyed.into_iter().map(|(_, c)| c).collect();
     if out.is_empty() {
         return Err(SourceError::ParseMismatch(format!(
             "MangaPlus chapters empty at {url}"
